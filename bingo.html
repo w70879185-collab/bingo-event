@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>충전 빙고 이벤트</title>
+<style>
+body { font-family: Arial; background:#f4f4f4; text-align:center; }
+#bingo { display:grid; grid-template-columns:repeat(5,60px); gap:6px; justify-content:center; margin:20px auto;}
+.cell { width:60px; height:60px; border:2px solid #333; background:#fff; display:flex; align-items:center; justify-content:center; }
+.checked { background:#4caf50; color:#fff; font-weight:bold; }
+button,input { padding:10px; font-size:15px; margin:5px; }
+.hidden { display:none; }
+#errorMsg { color: red; }
+</style>
+</head>
+<body>
+
+<h1>🎁 충전 빙고 이벤트</h1>
+
+<div id="login">
+    <input id="userId" placeholder="회원 코드 입력">
+    <button onclick="login()">입장</button>
+</div>
+
+<div id="game" class="hidden">
+    <p><b id="userLabel"></b> 님의 빙고</p>
+    <div id="bingo"></div>
+
+    <!-- 회원용 충전 인증 코드 입력 -->
+    <input id="authCode" placeholder="충전 인증 코드 입력">
+    <button onclick="useAuthCode()">한 칸 열기</button>
+    <p id="errorMsg"></p>
+
+    <!-- 운영자 승인 부분은 숨김 -->
+    <div id="adminSection" class="hidden">
+        <input id="adminPw" type="password" placeholder="운영자 승인 비밀번호">
+        <button onclick="approve()">충전 승인</button>
+    </div>
+
+    <p id="reward" class="hidden">🎉 <b>빙고 완성!</b><br>보상: <b>5,000P 지급</b></p>
+</div>
+
+<script>
+// 예시 인증 코드 목록 (관리자가 오늘 생성해서 회원에게 줌)
+const validAuthCodes = {
+    // 회원코드: 오늘 충전 인증 코드
+    // 예) "user123": "9K3F-20250115"
+    "user1": "CODE1234",
+    "user2": "ABCD5678",
+    "2025": "XYZ9999"  // 예시 회원코드 "2025"의 코드
+};
+
+let userKey = "";
+let cells = [];
+
+function login() {
+    userKey = document.getElementById("userId").value.trim();
+    if (!userKey) return alert("회원 코드를 입력하세요");
+    document.getElementById("login").classList.add("hidden");
+    document.getElementById("game").classList.remove("hidden");
+    document.getElementById("userLabel").innerText = userKey;
+
+    const saved = localStorage.getItem("bingo_"+userKey);
+    cells = saved ? JSON.parse(saved) : Array(25).fill(false);
+    render();
+    document.getElementById("errorMsg").innerText = "";
+}
+
+// 빙고 렌더링
+function render() {
+    const board = document.getElementById("bingo");
+    board.innerHTML="";
+    cells.forEach(c=>{
+        const d=document.createElement("div");
+        d.className="cell"+(c?" checked":"");
+        d.innerText=c?"✔":"";
+        board.appendChild(d);
+    });
+}
+
+// 회원이 인증 코드 입력 후 한 칸 열기 시도
+function useAuthCode() {
+    const codeInput = document.getElementById("authCode").value.trim();
+    const errorMsg = document.getElementById("errorMsg");
+    errorMsg.innerText = "";
+
+    if (!codeInput) {
+        errorMsg.innerText = "인증 코드를 입력하세요.";
+        return;
+    }
+
+    // 유효한 코드와 회원코드가 일치하는지 확인
+    if (validAuthCodes[userKey] !== codeInput) {
+        errorMsg.innerText = "인증 코드가 올바르지 않습니다.";
+        return;
+    }
+
+    // 하루 1회 제한 체크
+    const today = new Date().toDateString();
+    const last = localStorage.getItem("last_"+userKey);
+    if (last === today) {
+        errorMsg.innerText = "오늘은 이미 한 칸 열었습니다.";
+        return;
+    }
+
+    // 빈 칸 찾기
+    const empty = cells.map((v,i)=>!v?i:null).filter(v=>v!==null);
+    if (empty.length === 0) {
+        errorMsg.innerText = "모든 칸을 다 열었습니다!";
+        return;
+    }
+
+    // 한 칸 열기
+    cells[empty[Math.floor(Math.random()*empty.length)]] = true;
+    localStorage.setItem("bingo_"+userKey, JSON.stringify(cells));
+    localStorage.setItem("last_"+userKey, today);
+    render();
+    check();
+    document.getElementById("authCode").value = "";
+    errorMsg.innerText = "";
+}
+
+// 빙고 완성 체크
+function check() {
+    const win = [
+        [0,1,2,3,4],[5,6,7,8,9],[10,11,12,13,14],[15,16,17,18,19],[20,21,22,23,24],
+        [0,5,10,15,20],[1,6,11,16,21],[2,7,12,17,22],[3,8,13,18,23],[4,9,14,19,24],
+        [0,6,12,18,24],[4,8,12,16,20]
+    ];
+    if (win.some(l=>l.every(i=>cells[i]))) {
+        document.getElementById("reward").classList.remove("hidden");
+    }
+}
+</script>
+
+</body>
+</html>
